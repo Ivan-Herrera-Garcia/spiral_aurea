@@ -20,7 +20,7 @@ from collections import OrderedDict
 
 import cv2
 import numpy as np
-from flask import Flask, Response, jsonify, request
+from flask import Flask, Response, jsonify, request, send_from_directory
 from PIL import Image, ImageOps
 
 PHI = (1 + 5 ** 0.5) / 2          # proporción áurea ≈ 1.618
@@ -31,6 +31,8 @@ SCALES = (1.0, 0.85, 0.7, 0.55, 0.45)   # tamaños a probar (fracción del máxi
 GRID = 7                          # posiciones a probar por eje
 
 Image.MAX_IMAGE_PIXELS = 80_000_000
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
@@ -362,6 +364,17 @@ def index():
     return Response(PAGE, mimetype="text/html")
 
 
+@app.get("/fondo.jpg")
+def fondo():
+    """Imagen de fondo: debe llamarse fondo.jpg y estar junto a app.py."""
+    return send_from_directory(BASE_DIR, "fondo.jpg", max_age=86400)
+
+
+@app.get("/favicon.ico")
+def favicon():
+    return Response(status=204)
+
+
 @app.post("/api/analizar")
 def api_analizar():
     modo = request.form.get("modo", "buscar")
@@ -447,10 +460,13 @@ PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Espiral áurea</title>
 <style>
-:root{--bg:#0e1014;--panel:#171a21;--line:#2a2f3a;--text:#e9ecf2;--mute:#9099a8;--gold:#ffc400}
+:root{--bg:#0e1014;--panel:rgba(23,26,33,.88);--line:#2a2f3a;--text:#e9ecf2;--mute:#9099a8;--gold:#ffc400;
+  --fondo-opacidad:.22} /* sube o baja este número (0 a 1) para cambiar la opacidad del fondo */
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:28px 16px 60px}
+.fondo{position:fixed;inset:0;z-index:0;pointer-events:none;background:url(/fondo.jpg) center top/cover no-repeat;opacity:var(--fondo-opacidad)}
+@media (min-width:900px){.fondo{left:auto;width:68.7vh;max-width:100%;background-size:cover;background-position:center;-webkit-mask-image:linear-gradient(90deg,transparent,#000 40%);mask-image:linear-gradient(90deg,transparent,#000 40%)}}
+main{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:28px 16px 60px}
 h1{margin:0 0 4px;font-size:1.7rem}
 h1 span{color:var(--gold)}
 .sub{color:var(--mute);margin:0 0 22px}
@@ -479,12 +495,22 @@ h2{font-size:1.1rem;margin:30px 0 10px}
 .card .meta span{color:var(--gold);font-weight:700;white-space:nowrap}
 .badge{position:absolute;top:8px;left:8px;background:var(--gold);color:#16130a;font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:99px}
 .note{color:var(--mute);font-size:.88rem;margin-top:22px}
+.tributo{margin:0 0 22px;padding:14px 18px;border-left:4px solid var(--gold);background:rgba(23,26,33,.82);border-radius:0 12px 12px 0}
+.tributo small{display:block;color:var(--gold);letter-spacing:.14em;text-transform:uppercase;font-weight:700;font-size:.72rem;margin-bottom:4px}
+.tributo p{margin:0}
+footer{margin-top:34px;color:var(--mute);font-size:.8rem;text-align:center}
 </style>
 </head>
 <body>
+<div class="fondo" aria-hidden="true"></div>
 <main>
   <h1>Espiral <span>áurea</span></h1>
   <p class="sub">Sube una imagen y mira dónde encaja el rectángulo dorado (φ ≈ 1.618) con su espiral.</p>
+
+  <section class="tributo">
+    <small>Dedicatoria</small>
+    <p>Esta espiral áurea existe por <b>JoJo's Bizarre Adventure: Steel Ball Run</b>, de Hirohiko Araki. En esa historia la «rotación» sigue el rectángulo dorado: una curva que gira sin fin hacia su centro. Esta página busca esa misma espiral escondida en cualquier imagen.</p>
+  </section>
 
   <label class="drop" id="drop" for="file" tabindex="0">
     <b>Arrastra una imagen aquí o haz clic para elegirla</b>
@@ -516,6 +542,8 @@ h2{font-size:1.1rem;margin:30px 0 10px}
     <div id="grid"></div>
     <p class="note">El número (×) indica cuánto más sobre los bordes de la imagen pasa la curva respecto al promedio de la imagen: ×1.00 es lo esperable al azar. Mide coincidencia visual, no demuestra que el autor haya usado la proporción áurea; casi cualquier foto tiene alguna espiral que encaja un poco.</p>
   </section>
+
+  <footer>Proyecto de fans sin fines de lucro, sin relación con Hirohiko Araki ni Shueisha. La imagen de fondo pertenece a sus autores.</footer>
 </main>
 
 <script>
